@@ -9,18 +9,17 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 - Task 15 done: in `/users`, a pending role change highlights Save with `.btn-ready` (wine border + 5% tint); the E2E asserts the enabled/disabled transition.
 - Task 16 done: centered modal dialogs with `m-auto` on `.dialog`; the ticket-dialog E2E checks the bounding box against the viewport center on desktop and mobile.
 - Task 17 done: all 9 dev-only npm advisories cleared; `npm audit fix` bumped eslint 10.15, typescript-eslint 8.74 and minimatch 11.0.9 inside existing ranges, so only `package-lock.json` changed.
+- Task 18 done: GitHub Actions CI (`.github/workflows/ci.yml`) runs pytest and frontend unit tests, lint and build on push/PR to `main`; E2E stays out because it needs an unversioned seeded DB.
 - Theme lives in `index.css`: semantic tokens overridden under `html.dark`, `@custom-variant dark (&:where(.dark, .dark *))`, pre-paint script in `index.html`, `theme-color` meta updated with the theme.
 - Selector in `Navbar.tsx` cycles system → light → dark, stores the choice in `localStorage.theme`, and follows `matchMedia` only while `system` is selected.
 - Palette: light accent `#7a1f2b`, dark accent `#b0475f`; auth aside uses `#7a1f2b` in both themes; `success` stays teal so state badges remain distinct from the accent.
 - Solid `muted`/`faint` tokens replaced low-opacity `ink` text; Field hints, table headers, placeholders and secondary copy now meet 4.5:1.
 - Installed `@ui-taste` under `.agents/skills/ui-taste/` (tracked in `skills-lock.json`) for research/verification playbooks.
-- Verification after task 14: 12 Vitest, 38 Playwright (36 previous + 2 theme states), lint and build pass; 24 WCAG pairs pass in `/tmp/opencode/visual-evidence.json`.
-- Baseline and final screenshots are in `/tmp/opencode/ui-baseline-*.png` and `/tmp/opencode/ui-final-*.png`.
+- Verification after task 14: 12 Vitest, 38 Playwright (36 previous + 2 theme states), lint and build pass; 24 WCAG pairs pass in `/tmp/opencode/visual-evidence.json`. Baseline/final screenshots: `/tmp/opencode/ui-baseline-*.png` and `/tmp/opencode/ui-final-*.png`.
 
 ## Aprendizajes y errores a evitar
 
-- Attached files can be empty: verify with `read`/`wc -c` before relying on them.
-- `create_all()` does not update an existing schema; use migrations or `flask db stamp head` first.
+- Attached files can be empty: verify with `read`/`wc -c` before relying on them. `create_all()` does not update an existing schema; use migrations or `flask db stamp head` first.
 - A worktree has no `node_modules`; never commit the local symlink used to share them.
 - `utc_now()` is a callable helper, not a value evaluated at import.
 - Ports 5000 and 5173 belong to the user's servers; use 5001/5174 and stop only your own processes (Vite can leave a child alive after the shell is killed).
@@ -47,5 +46,5 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 
 1. User reviews the light/dark screenshots and handles pushes/PRs; address feedback after that.
 2. If requested, review refresh tokens, rate limiting and a database check in `/health`.
-3. Backlog: CI for tests/lint/build and `create_all()` vs full migrations.
+3. Backlog: review `create_all()` vs full migrations (architecture change; ask before starting).
 4. Visual fidelity from the generated target remains unverified: no target image was produced and the inspecting model cannot view pixels.
