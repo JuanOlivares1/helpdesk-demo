@@ -11,6 +11,7 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 - Task 17 done: all 9 dev-only npm advisories cleared; `npm audit fix` bumped eslint 10.15, typescript-eslint 8.74 and minimatch 11.0.9 inside existing ranges, so only `package-lock.json` changed.
 - Task 18 done: GitHub Actions CI (`.github/workflows/ci.yml`) runs pytest and frontend unit tests, lint and build on push/PR to `main`; E2E stays out because it needs an unversioned seeded DB.
 - Tasks 19–21 done: migrations are the only schema source for development and production (`DevelopmentConfig` has no `CREATE_TABLES`); CI runs `flask db upgrade` + `flask db check` against SQLite and PostgreSQL. Tests keep the in-memory `create_all()`.
+- Task 22 done: CI actions bumped to `checkout@v7`, `setup-python@v7` and `setup-node@v7`; all declare `node24`, so the Node 20 deprecation warnings are gone.
 - Theme lives in `index.css` (semantic tokens overridden under `html.dark`, `@custom-variant dark`); `Navbar.tsx` cycles system → light → dark, stores `localStorage.theme` and follows `matchMedia` only while `system` is selected. `index.html` has the pre-paint script and updates `theme-color`.
 - Palette: light accent `#7a1f2b`, dark accent `#b0475f`; auth aside uses `#7a1f2b` in both themes; `success` stays teal so state badges remain distinct from the accent.
 - Solid `muted`/`faint` tokens replaced low-opacity `ink` text; Field hints, table headers, placeholders and secondary copy now meet 4.5:1.
