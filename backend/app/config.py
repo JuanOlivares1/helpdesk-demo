@@ -38,7 +38,6 @@ class DevelopmentConfig(BaseConfig):
     """Settings for local development."""
 
     DEBUG = True
-    CREATE_TABLES = True
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "DEBUG").upper()
 
 

@@ -10,8 +10,8 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 - Task 16 done: centered modal dialogs with `m-auto` on `.dialog`; the ticket-dialog E2E checks the bounding box against the viewport center on desktop and mobile.
 - Task 17 done: all 9 dev-only npm advisories cleared; `npm audit fix` bumped eslint 10.15, typescript-eslint 8.74 and minimatch 11.0.9 inside existing ranges, so only `package-lock.json` changed.
 - Task 18 done: GitHub Actions CI (`.github/workflows/ci.yml`) runs pytest and frontend unit tests, lint and build on push/PR to `main`; E2E stays out because it needs an unversioned seeded DB.
-- Theme lives in `index.css`: semantic tokens overridden under `html.dark`, `@custom-variant dark (&:where(.dark, .dark *))`, pre-paint script in `index.html`, `theme-color` meta updated with the theme.
-- Selector in `Navbar.tsx` cycles system → light → dark, stores the choice in `localStorage.theme`, and follows `matchMedia` only while `system` is selected.
+- Task 19 done: migrations are the only schema source for development and production; `DevelopmentConfig` no longer sets `CREATE_TABLES`, so `flask db upgrade` is required. Tests keep the in-memory `create_all()` shortcut.
+- Theme lives in `index.css` (semantic tokens overridden under `html.dark`, `@custom-variant dark`); `Navbar.tsx` cycles system → light → dark, stores `localStorage.theme` and follows `matchMedia` only while `system` is selected. `index.html` has the pre-paint script and updates `theme-color`.
 - Palette: light accent `#7a1f2b`, dark accent `#b0475f`; auth aside uses `#7a1f2b` in both themes; `success` stays teal so state badges remain distinct from the accent.
 - Solid `muted`/`faint` tokens replaced low-opacity `ink` text; Field hints, table headers, placeholders and secondary copy now meet 4.5:1.
 - Installed `@ui-taste` under `.agents/skills/ui-taste/` (tracked in `skills-lock.json`) for research/verification playbooks.
@@ -27,9 +27,9 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 - Docker Desktop on Windows can be driven from WSL with an isolated Compose project and `down -v` afterwards.
 - The theme button precedes Sign in/Register in DOM order; the focus-order E2E must expect that order.
 - Tailwind v4 preflight resets `margin` on `<dialog>`; without `m-auto` a modal opened via `showModal()` sticks to the top-left instead of centering.
-- `text-ink/45`, `/55` and `/60` fail 4.5:1 on light surfaces; use `text-muted`/`text-faint` tokens.
-- White text at reduced opacity on dark `#b0475f` fails AA; the deeper aside wine keeps it legible.
+- `text-ink/45`, `/55` and `/60` fail 4.5:1 on light surfaces; use `text-muted`/`text-faint` tokens. White text at reduced opacity on dark `#b0475f` fails AA; the deeper aside wine keeps it legible.
 - Image generation failed with `Invalid credential`; do not claim a visual match without inspecting pixels.
+- A host clock jump invalidates E2E JWTs: an identical token can return 401 "token has expired"; rerun on a stable clock instead of debugging the app.
 - OpenCode plugin fix: global deprecated `plugin: ["@warp-dot-dev/opencode-warp@0.1.7"]` loaded a V1-only build with no default export; both deprecated `plugin` blocks were removed and one global V2 `plugins` entry kept. `opencode plugin list` now shows only context7 and opencode-warp 0.2.0; no credentials involved.
 
 ## Decisiones (y por qué)
@@ -46,5 +46,5 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 
 1. User reviews the light/dark screenshots and handles pushes/PRs; address feedback after that.
 2. If requested, review refresh tokens, rate limiting and a database check in `/health`.
-3. Backlog: review `create_all()` vs full migrations (architecture change; ask before starting).
+3. Backlog: add a CI check that runs `flask db upgrade` + `flask db check` to catch migration drift.
 4. Visual fidelity from the generated target remains unverified: no target image was produced and the inspecting model cannot view pixels.

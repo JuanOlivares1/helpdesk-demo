@@ -55,6 +55,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    # Only the in-memory test database uses this shortcut; dev and prod run migrations.
     if app.config.get("CREATE_TABLES"):
         with app.app_context():
             db.create_all()

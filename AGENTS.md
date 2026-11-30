@@ -28,12 +28,13 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-Backend (`pytest.ini` sets `pythonpath=backend`; 36 tests pass today):
+Backend (`pytest.ini` sets `pythonpath=backend`; 60 tests pass today):
 
 ```bash
 source backend/venv/bin/activate
 pytest
 pytest backend/tests/test_auth.py::test_register_and_login
+cd backend && flask --app app db upgrade
 cd backend && flask --app app run --debug --port 5000
 cd backend && gunicorn --bind 0.0.0.0:5000 wsgi:app
 ```
@@ -83,8 +84,8 @@ docker compose up --build
 - Public registration ignores `role` and forces `client`; schemas use `unknown=EXCLUDE`. Only an admin can create users with a chosen role or change roles through `/api/users`, and self-demotion is rejected with `400`.
 - `PATCH /api/tickets/<id>` accepts `assignee_id: null` to clear an assignment; omitting the field leaves it unchanged. Clients sending `assignee_id` get `400`.
 - Validation errors return `422 {"errors": {...}}`; every other error uses `{"error": "..."}`.
-- `DevelopmentConfig` and `TestingConfig` set `CREATE_TABLES=True` and call `db.create_all()`. `ProductionConfig` (`APP_ENV=production`) does not: run `flask db upgrade`. If a development database predates migrations, run `flask db stamp head` first. Model changes do not migrate themselves.
-- There are no CI workflows or pre-commit hooks; run checks manually.
+- Only `TestingConfig` sets `CREATE_TABLES=True` and calls `db.create_all()` against the in-memory SQLite database. Development and production rely on `flask db upgrade`; `ProductionConfig` never creates tables. If an old development database has tables but no `alembic_version`, run `flask db stamp head` once. Model changes do not migrate themselves.
+- GitHub Actions CI (`.github/workflows/ci.yml`) runs pytest plus frontend unit tests, lint and build on push/PR to `main`; E2E and pre-commit hooks are not wired.
 
 ## Forma de trabajar
 
