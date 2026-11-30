@@ -10,7 +10,7 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 - Task 16 done: centered modal dialogs with `m-auto` on `.dialog`; the ticket-dialog E2E checks the bounding box against the viewport center on desktop and mobile.
 - Task 17 done: all 9 dev-only npm advisories cleared; `npm audit fix` bumped eslint 10.15, typescript-eslint 8.74 and minimatch 11.0.9 inside existing ranges, so only `package-lock.json` changed.
 - Task 18 done: GitHub Actions CI (`.github/workflows/ci.yml`) runs pytest and frontend unit tests, lint and build on push/PR to `main`; E2E stays out because it needs an unversioned seeded DB.
-- Tasks 19–20 done: migrations are the only schema source for development and production (`DevelopmentConfig` has no `CREATE_TABLES`); CI runs `flask db upgrade` + `flask db check` on a disposable DB. Tests keep the in-memory `create_all()`.
+- Tasks 19–21 done: migrations are the only schema source for development and production (`DevelopmentConfig` has no `CREATE_TABLES`); CI runs `flask db upgrade` + `flask db check` against SQLite and PostgreSQL. Tests keep the in-memory `create_all()`.
 - Theme lives in `index.css` (semantic tokens overridden under `html.dark`, `@custom-variant dark`); `Navbar.tsx` cycles system → light → dark, stores `localStorage.theme` and follows `matchMedia` only while `system` is selected. `index.html` has the pre-paint script and updates `theme-color`.
 - Palette: light accent `#7a1f2b`, dark accent `#b0475f`; auth aside uses `#7a1f2b` in both themes; `success` stays teal so state badges remain distinct from the accent.
 - Solid `muted`/`faint` tokens replaced low-opacity `ink` text; Field hints, table headers, placeholders and secondary copy now meet 4.5:1.
@@ -24,7 +24,7 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 - `utc_now()` is a callable helper, not a value evaluated at import.
 - Ports 5000 and 5173 belong to the user's servers; use 5001/5174 and stop only your own processes (Vite can leave a child alive after the shell is killed).
 - A folded YAML `command: >` keeps embedded newlines; keep Compose shell commands on one line.
-- Docker Desktop on Windows can be driven from WSL with an isolated Compose project and `down -v` afterwards.
+- Docker Desktop on Windows can be driven from WSL with an isolated Compose project and `down -v` afterwards; this distro currently has WSL integration disabled, so `docker` is unavailable here.
 - The theme button precedes Sign in/Register in DOM order; the focus-order E2E must expect that order.
 - Tailwind v4 preflight resets `margin` on `<dialog>`; without `m-auto` a modal opened via `showModal()` sticks to the top-left instead of centering.
 - `text-ink/45`, `/55` and `/60` fail 4.5:1 on light surfaces; use `text-muted`/`text-faint` tokens. White text at reduced opacity on dark `#b0475f` fails AA; the deeper aside wine keeps it legible.
@@ -46,5 +46,4 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 
 1. User reviews the light/dark screenshots and handles pushes/PRs; address feedback after that.
 2. If requested, review refresh tokens, rate limiting and a database check in `/health`.
-3. Backlog: run the CI migration check against PostgreSQL (service container) to cover the dialect-specific branch.
-4. Visual fidelity from the generated target remains unverified: no target image was produced and the inspecting model cannot view pixels.
+3. Visual fidelity from the generated target remains unverified: no target image was produced and the inspecting model cannot view pixels.

@@ -13,6 +13,20 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: helpdesk
+          POSTGRES_USER: helpdesk
+          POSTGRES_PASSWORD: helpdesk
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U helpdesk -d helpdesk"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,11 +38,19 @@ jobs:
         run: python -m pip install -r backend/requirements.txt
       - name: Run tests
         run: pytest
-      - name: Check migration drift
+      - name: Check migration drift (SQLite)
         working-directory: backend
         env:
           APP_ENV: production
           DATABASE_URL: sqlite:///${{ runner.temp }}/helpdesk-ci.db
+        run: |
+          flask --app app db upgrade
+          flask --app app db check
+      - name: Check migration drift (PostgreSQL)
+        working-directory: backend
+        env:
+          APP_ENV: production
+          DATABASE_URL: postgresql+psycopg://helpdesk:helpdesk@127.0.0.1:5432/helpdesk
         run: |
           flask --app app db upgrade
           flask --app app db check
