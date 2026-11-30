@@ -85,7 +85,7 @@ docker compose up --build
 - `PATCH /api/tickets/<id>` accepts `assignee_id: null` to clear an assignment; omitting the field leaves it unchanged. Clients sending `assignee_id` get `400`.
 - Validation errors return `422 {"errors": {...}}`; every other error uses `{"error": "..."}`.
 - Only `TestingConfig` sets `CREATE_TABLES=True` and calls `db.create_all()` against the in-memory SQLite database. Development and production rely on `flask db upgrade`; `ProductionConfig` never creates tables. If an old development database has tables but no `alembic_version`, run `flask db stamp head` once. Model changes do not migrate themselves.
-- GitHub Actions CI (`.github/workflows/ci.yml`) runs pytest plus frontend unit tests, lint and build on push/PR to `main`; E2E and pre-commit hooks are not wired.
+- GitHub Actions CI (`.github/workflows/ci.yml`) runs pytest, a disposable `flask db upgrade` + `flask db check` migration gate, and frontend unit tests, lint and build on push/PR to `main`; E2E and pre-commit hooks are not wired.
 
 ## Forma de trabajar
 
