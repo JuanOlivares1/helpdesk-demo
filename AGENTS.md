@@ -121,4 +121,4 @@ Cómo comprobar que un cambio funciona antes de darlo por terminado:
 - Frontend: `cd frontend && npm test && npm run lint && npm run build && npm run test:e2e` (E2E needs Chromium installed once with `npx playwright install --with-deps chromium`).
 - Full stack: the E2E suite already checks `/health` indirectly plus login, list/detail, triage, comments, user creation/role changes, mobile viewport and keyboard focus; the HTTP smoke check is still useful for API-only changes.
 - Playwright uses a disposable database copy and isolated ports 5001/5174; never point it at the development database or stop the user's servers on 5000/5173.
-- Manual only: no CI workflows or pre-commit hooks exist yet.
+- CI (`.github/workflows/ci.yml`) runs on push/PR to `main`: pytest, `flask db upgrade` + `flask db check` against SQLite and PostgreSQL, and frontend unit tests, lint and build. E2E and pre-commit hooks are still manual.
