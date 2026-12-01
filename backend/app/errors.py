@@ -1,6 +1,7 @@
 """Manejadores de errores de la API."""
 
 from flask import Flask, Response, jsonify
+from flask_limiter.errors import RateLimitExceeded
 from marshmallow import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
@@ -52,6 +53,10 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(ApiError)
     def handle_api_error(error: ApiError) -> tuple[Response, int]:
         return jsonify({"error": error.message}), error.status_code
+
+    @app.errorhandler(RateLimitExceeded)
+    def handle_rate_limit(error: RateLimitExceeded) -> tuple[Response, int]:
+        return jsonify({"error": "too many requests"}), 429
 
     @app.errorhandler(HTTPException)
     def handle_http_error(error: HTTPException) -> tuple[Response, int]:

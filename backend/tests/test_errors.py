@@ -67,7 +67,7 @@ def test_expired_token_returns_401(app, client):
     with app.app_context():
         token = create_access_token(
             identity="1",
-            expires_delta=timedelta(seconds=-1),
+            expires_delta=timedelta(minutes=-5),
         )
 
     response = client.get(

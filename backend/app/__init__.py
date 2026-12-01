@@ -5,7 +5,7 @@ from flask_cors import CORS
 
 from app.config import get_config
 from app.errors import register_error_handlers
-from app.extensions import db, jwt, migrate
+from app.extensions import db, jwt, limiter, migrate
 from app.logging import configure_logging, register_request_logging
 
 
@@ -37,6 +37,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     db.init_app(app)
     jwt.init_app(app)
     migrate.init_app(app, db)
+    limiter.init_app(app)
     CORS(
         app,
         origins=_parse_cors_origins(app.config["CORS_ORIGINS"]),

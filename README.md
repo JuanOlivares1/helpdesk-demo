@@ -5,6 +5,7 @@ Sistema multiusuario de tickets con backend **Flask + SQLAlchemy + JWT** y front
 ## Funcionalidad
 
 - Registro y login con JWT; el registro público siempre crea usuarios `client`. El access token dura 15 minutos y el refresh vive en una cookie `HttpOnly`, con renovación silenciosa desde la SPA.
+- Límites de peticiones por IP en login, registro y refresh (429 al excederse).
 - Los admins pueden crear usuarios con rol y cambiar roles; no pueden degradarse a sí mismos.
 - Roles `admin`, `agent` y `client` con permisos diferenciados.
 - Tickets con estado, prioridad, filtros y paginación.
@@ -64,7 +65,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-El compose levanta PostgreSQL 16 y el backend con Gunicorn en `http://localhost:5000`. Antes de arrancar Gunicorn aplica `flask db upgrade` automáticamente. El frontend puede ejecutarse en local con `npm run dev`; `CORS_ORIGINS` permite `http://localhost:5173` por defecto. Como el compose local sirve HTTP, usa `JWT_COOKIE_SECURE=false`; detrás de HTTPS cámbialo a `true`.
+El compose levanta PostgreSQL 16 y el backend con Gunicorn en `http://localhost:5000`. Antes de arrancar Gunicorn aplica `flask db upgrade` automáticamente. El frontend puede ejecutarse en local con `npm run dev`; `CORS_ORIGINS` permite `http://localhost:5173` por defecto. Como el compose local sirve HTTP, usa `JWT_COOKIE_SECURE=false`; detrás de HTTPS cámbialo a `true`. El rate limiting usa memoria por worker por defecto; con los dos workers de Gunicorn configura `RATELIMIT_STORAGE_URI=redis://host:6379` para compartir los límites.
 
 ## Migraciones
 
@@ -96,6 +97,10 @@ En desarrollo y producción el esquema se aplica con `flask db upgrade`; solo lo
 | GET/PATCH | `/api/tickets/<id>` | Detalle / actualización (`assignee_id: null` desasigna) |
 | GET/POST | `/api/tickets/<id>/comments` | Listado / creación de comentarios |
 | GET | `/health` | Healthcheck |
+
+`/api/auth/login`, `/api/auth/register` y `/api/auth/refresh` están limitados por IP (10, 5 y 60 peticiones por minuto); al exceder el límite devuelven `429 {"error": "too many requests"}`.
+
+Los JWT aceptan 10 segundos de desfase de reloj (`JWT_DECODE_LEEWAY`, configurable) para que un token recién emitido no se rechace si el host sincroniza su hora hacia atrás.
 
 Los errores de validación devuelven `422` con `{"errors": {...}}`; el resto de errores usan `{"error": "..."}` (`400`, `401`, `403`, `404`, `409`, `500`). Un admin no puede cambiar su propio rol a `agent` o `client`: la respuesta es `400` con `{"error": "admins cannot demote themselves"}`.
 

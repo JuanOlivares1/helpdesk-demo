@@ -25,6 +25,10 @@ class BaseConfig:
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "jwt-secret-string")
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=15)
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=7)
+    # Hosts that sync their clock can step backwards while tokens are in
+    # flight; tolerate a few seconds of skew instead of rejecting a freshly
+    # issued token whose iat briefly sits in the future.
+    JWT_DECODE_LEEWAY = int(os.environ.get("JWT_DECODE_LEEWAY", "10"))
 
     # Access tokens travel in headers; refresh tokens live in HttpOnly cookies
     # scoped to the auth blueprint.
@@ -37,6 +41,13 @@ class BaseConfig:
     # The CSRF double-submit cookie must stay readable from the SPA, which
     # lives outside /api/auth.
     JWT_REFRESH_CSRF_COOKIE_PATH = "/"
+
+    # Auth endpoints are limited per client IP. The default memory backend is
+    # per process: production with several workers needs a shared backend
+    # such as RATELIMIT_STORAGE_URI=redis://host:6379.
+    RATELIMIT_ENABLED = _env_bool("RATELIMIT_ENABLED", True)
+    RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
+    RATELIMIT_HEADERS_ENABLED = True
 
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
     LOG_JSON = _env_bool("LOG_JSON", False)
@@ -66,6 +77,7 @@ class TestingConfig(BaseConfig):
     CREATE_TABLES = True
     LOG_LEVEL = "WARNING"
     CORS_ORIGINS = "*"
+    RATELIMIT_ENABLED = False
 
 
 class ProductionConfig(BaseConfig):

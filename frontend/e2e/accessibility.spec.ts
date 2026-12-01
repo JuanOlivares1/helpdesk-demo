@@ -47,7 +47,9 @@ test("opens links with Enter and closes the dialog with Escape", async ({
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/ticket\/\d+/);
 
-  await page.goto("/");
+  await page.getByRole("link", { name: "HelpDesk" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { name: "Tickets" })).toBeVisible();
   await page.getByRole("button", { name: "New ticket" }).first().focus();
   await page.keyboard.press("Enter");
 

@@ -10,10 +10,11 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 - Tasks 19–21 done: migrations are the only schema source in development and production (`DevelopmentConfig` has no `CREATE_TABLES`); CI runs `flask db upgrade` + `flask db check` against SQLite and PostgreSQL. Tests keep the in-memory `create_all()`.
 - Task 22 done: CI actions use `checkout@v7`, `setup-python@v7` and `setup-node@v7` (`node24`), so the Node 20 warnings are gone.
 - Task 23 done: 15-minute access token kept in memory, 7-day refresh in an `HttpOnly` `SameSite=Strict` cookie scoped to `/api/auth`; CSRF double-submit via `X-CSRF-TOKEN`, single-flight silent refresh on 401, cookie-based bootstrap on reload and cookie-clearing logout.
+- Task 24 done: Flask-Limiter 4.1.1 limits login (10/min), register (5/min) and refresh (60/min) per IP; breaches return `429 {"error": "too many requests"}` with `Retry-After`. E2E disables limits; memory storage is per worker, so production with several workers needs Redis. JWTs accept `JWT_DECODE_LEEWAY=10` because the host clock steps back ~2.5 s every ~30 s.
 - Theme lives in `index.css` (semantic tokens overridden under `html.dark`, `@custom-variant dark`); `Navbar.tsx` cycles system → light → dark, stores `localStorage.theme` and follows `matchMedia` only while `system` is selected. `index.html` has the pre-paint script and updates `theme-color`.
 - Palette: light accent `#7a1f2b`, dark accent `#b0475f`; auth aside uses `#7a1f2b` in both themes; `success` stays teal so state badges remain distinct from the accent.
 - Solid `muted`/`faint` tokens replaced low-opacity `ink` text; Field hints, table headers, placeholders and secondary copy now meet 4.5:1.
-- Verification after task 23: 67 pytest, 18 Vitest, 42 Playwright (desktop + mobile), lint and build pass.
+- Verification after task 24: 69 pytest, 18 Vitest, 42 Playwright (desktop + mobile), lint and build pass.
 
 ## Aprendizajes y errores a evitar
 
@@ -27,7 +28,8 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 - Tailwind v4 preflight resets `margin` on `<dialog>`; without `m-auto` a modal opened via `showModal()` sticks to the top-left instead of centering.
 - `text-ink/45`, `/55` and `/60` fail 4.5:1 on light surfaces; use `text-muted`/`text-faint` tokens. White text at reduced opacity on dark `#b0475f` fails AA; the deeper aside wine keeps it legible.
 - Image generation failed with `Invalid credential`; do not claim a visual match without inspecting pixels.
-- A host clock jump invalidates E2E JWTs: an identical token can return 401 "token has expired"; rerun on a stable clock instead of debugging the app.
+- Flask-Limiter's `Limiter` is a process-wide singleton that rebuilds storage on each `init_app`; the 429 body handler still receives `X-RateLimit-*` and `Retry-After` from its `after_request` hook.
+- A host clock jump invalidates E2E JWTs: this WSL host steps back ~2.5 s every ~30 s; the 10 s `JWT_DECODE_LEEWAY` absorbs it, but rerun after a larger jump instead of debugging the app. The reload test was also hit by an older flake (full page reload right after opening a ticket); the accessibility spec now navigates back through the UI.
 - Flask-JWT-Extended's CSRF cookie path must be `/` so the SPA can read it; only the `HttpOnly` refresh cookie is scoped to `/api/auth`. Playwright specs must log in through the API for a token now that it is not in `localStorage`.
 
 ## Decisiones (y por qué)
@@ -43,6 +45,6 @@ Memory between sessions. Keep it under ~50 lines; summarize or remove what no lo
 
 ## Próximos pasos
 
-1. User reviews the light/dark screenshots and handles pushes/PRs; address feedback after that.
-2. Backlog: rate limiting on auth, server-side refresh revocation/rotation, and an optional database check in `/health`.
+1. The user approved the theme design; no further visual changes are pending.
+2. Backlog: server-side refresh revocation/rotation and an optional database check in `/health`.
 3. Visual fidelity from the generated target remains unverified: no target image was produced and the inspecting model cannot view pixels.

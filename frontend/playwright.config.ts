@@ -26,6 +26,8 @@ export default defineConfig({
         SECRET_KEY: "e2e-flask-secret-key-longer-than-32-bytes",
         JWT_SECRET_KEY: "e2e-jwt-secret-key-longer-than-32-bytes",
         CORS_ORIGINS: "http://127.0.0.1:5174",
+        // The suite signs in from a single IP in a short window.
+        RATELIMIT_ENABLED: "false",
         LOG_LEVEL: "WARNING",
       },
     },
