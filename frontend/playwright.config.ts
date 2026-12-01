@@ -25,6 +25,7 @@ export default defineConfig({
         DATABASE_URL: "sqlite:////tmp/opencode/helpdesk-e2e.db",
         SECRET_KEY: "e2e-flask-secret-key-longer-than-32-bytes",
         JWT_SECRET_KEY: "e2e-jwt-secret-key-longer-than-32-bytes",
+        CORS_ORIGINS: "http://127.0.0.1:5174",
         LOG_LEVEL: "WARNING",
       },
     },

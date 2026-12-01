@@ -26,6 +26,7 @@ services:
       SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-me}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-jwt-secret-change-me}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      JWT_COOKIE_SECURE: ${JWT_COOKIE_SECURE:-false}
       LOG_JSON: "true"
     ports:
       - "5000:5000"

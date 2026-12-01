@@ -4,7 +4,7 @@ Sistema multiusuario de tickets con backend **Flask + SQLAlchemy + JWT** y front
 
 ## Funcionalidad
 
-- Registro y login con JWT; el registro público siempre crea usuarios `client`.
+- Registro y login con JWT; el registro público siempre crea usuarios `client`. El access token dura 15 minutos y el refresh vive en una cookie `HttpOnly`, con renovación silenciosa desde la SPA.
 - Los admins pueden crear usuarios con rol y cambiar roles; no pueden degradarse a sí mismos.
 - Roles `admin`, `agent` y `client` con permisos diferenciados.
 - Tickets con estado, prioridad, filtros y paginación.
@@ -49,7 +49,7 @@ cp .env.example .env
 npm run dev
 ```
 
-El cliente HTTP usa `VITE_API_URL` (por defecto `http://localhost:5000/api`).
+El cliente HTTP usa `VITE_API_URL` (por defecto `http://localhost:5000/api`). El refresh viaja en una cookie `HttpOnly`, así que el SPA y la API deben compartir host (`localhost` o `127.0.0.1`) y `CORS_ORIGINS` debe listar el origen exacto del frontend; `*` no sirve con credenciales.
 
 Para instalar el navegador de las pruebas E2E (requiere permisos de administrador para las bibliotecas del sistema):
 
@@ -64,7 +64,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-El compose levanta PostgreSQL 16 y el backend con Gunicorn en `http://localhost:5000`. Antes de arrancar Gunicorn aplica `flask db upgrade` automáticamente. El frontend puede ejecutarse en local con `npm run dev`; `CORS_ORIGINS` permite `http://localhost:5173` por defecto.
+El compose levanta PostgreSQL 16 y el backend con Gunicorn en `http://localhost:5000`. Antes de arrancar Gunicorn aplica `flask db upgrade` automáticamente. El frontend puede ejecutarse en local con `npm run dev`; `CORS_ORIGINS` permite `http://localhost:5173` por defecto. Como el compose local sirve HTTP, usa `JWT_COOKIE_SECURE=false`; detrás de HTTPS cámbialo a `true`.
 
 ## Migraciones
 
@@ -84,7 +84,9 @@ En desarrollo y producción el esquema se aplica con `flask db upgrade`; solo lo
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | POST | `/api/auth/register` | Registro (siempre rol `client`) |
-| POST | `/api/auth/login` | Login y obtención del JWT |
+| POST | `/api/auth/login` | Login; devuelve el access token y fija la cookie de refresh |
+| POST | `/api/auth/refresh` | Nuevo access token a partir de la cookie de refresh (requiere `X-CSRF-TOKEN`) |
+| POST | `/api/auth/logout` | Elimina las cookies de sesión |
 | GET | `/api/auth/me` | Usuario autenticado |
 | GET | `/api/users/` | Listado de usuarios (admin) |
 | POST | `/api/users/` | Creación de usuario con rol (admin) |
@@ -111,6 +113,6 @@ npm run build
 npm run test:e2e
 ```
 
-Actualmente pasan **60 tests** en el backend. El frontend tiene 12 tests unitarios con Vitest y React Testing Library, y una suite E2E con Playwright (38 pruebas: escritorio y móvil) que usa una copia desechable de la base de desarrollo y levanta sus propios servidores en los puertos 5001 y 5174; no modifica la base ni los servidores locales. La verificación del frontend es `npm test` + lint + build + E2E.
+Actualmente pasan **67 tests** en el backend. El frontend tiene 18 tests unitarios con Vitest y React Testing Library, y una suite E2E con Playwright (42 pruebas: escritorio y móvil) que usa una copia desechable de la base de desarrollo y levanta sus propios servidores en los puertos 5001 y 5174; no modifica la base ni los servidores locales. La verificación del frontend es `npm test` + lint + build + E2E.
 
 Las fechas de la API se serializan siempre como ISO 8601 en UTC (`+00:00`). Los valores antiguos sin zona se interpretan como UTC; la migración `c4f1a9b2d7e3` actualiza las filas existentes y las columnas pasan a `DateTime(timezone=True)`.

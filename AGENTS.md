@@ -7,13 +7,13 @@ Multi-user ticket helpdesk for clients and support teams. The backend is Flask +
 - Backend: Flask 3.1, Flask-SQLAlchemy 3.1, Flask-JWT-Extended 4.7, Flask-CORS 5.0, Flask-Migrate 4.1, Marshmallow 4.4, Gunicorn 23, psycopg 3.3. Python 3.12; the virtualenv is included in `backend/venv/`.
 - Frontend: React 19.3, TypeScript 6, Vite 8, React Router 7.18, Axios 1.21, Tailwind CSS 4.3 with `@tailwindcss/vite`, Vitest 5 and React Testing Library for unit tests. Node 20+ (tested with 22).
 - `backend/app/__init__.py`: `create_app` factory; selects config, initializes logging/extensions/error handlers, registers `auth_bp` at `/api/auth` and `tickets_bp` at `/api/tickets`, and exposes `/health` without auth.
-- `backend/app/config.py`: `BaseConfig`, `DevelopmentConfig`, `TestingConfig`, `ProductionConfig`; reads `FLASK_ENV`/`APP_ENV`, `DATABASE_URL`, `SECRET_KEY`, `JWT_SECRET_KEY`, `LOG_LEVEL`, `LOG_JSON`, `CORS_ORIGINS`.
+- `backend/app/config.py`: `BaseConfig`, `DevelopmentConfig`, `TestingConfig`, `ProductionConfig`; reads `FLASK_ENV`/`APP_ENV`, `DATABASE_URL`, `SECRET_KEY`, `JWT_SECRET_KEY`, `JWT_COOKIE_SECURE`, `JWT_COOKIE_SAMESITE`, `JWT_COOKIE_DOMAIN`, `LOG_LEVEL`, `LOG_JSON`, `CORS_ORIGINS`.
 - `backend/app/logging.py`, `errors.py`, `exceptions.py`: JSON or readable logs with `X-Request-ID`; global handlers for 422 validation, 400/403/404/409 API errors, 401 JWT errors and 500 SQLAlchemy errors.
 - `backend/app/api/auth/`: `routes.py`, `schemas.py`, `service.py`, `decorators.py` (`role_required`). `backend/app/api/tickets/`: `routes.py`, `schemas.py`, `service.py`; permissions and pagination live in the service. `backend/app/api/users/`: `routes.py`, `schemas.py`, `service.py`; `users_bp` is registered at `/api/users` and exposes admin user management plus assignable admins/agents.
 - `backend/app/api/dependencies.py`: `current_user()` from the JWT. `backend/app/models.py`: `User`, `Ticket`, `Comment`; extensions in `extensions.py`, domain constants in `constants.py`.
 - `backend/migrations/`: Flask-Migrate; initial revision `ea26a6ef442b`. `backend/instance/helpdesk.db` is the ignored development database.
-- `frontend/src/api.ts`: typed axios client, base `VITE_API_URL` (default `http://localhost:5000/api`), token in `localStorage` as `token`, 401 redirect except on login/register.
-- `frontend/src/auth/`: `AuthProvider` validates the token with `/auth/me`; `useAuth` exposes `user`, `token`, `loading`, `login`, `logout`, `refreshUser`.
+- `frontend/src/api.ts`: typed axios client, base `VITE_API_URL` (default `http://localhost:5000/api`), access token kept in memory, `withCredentials` for the refresh cookie, and a single-flight 401 refresh that retries once and notifies `AuthProvider` when the session dies.
+- `frontend/src/auth/`: `AuthProvider` restores the session by calling `/auth/refresh` and then `/auth/me`; `useAuth` exposes `user`, `token`, `loading`, `login`, `logout`, `refreshUser`. `session.ts` holds the CSRF cookie reader and the single-flight helper.
 - `frontend/src/App.tsx`: `/login`, `/register`, `/`, `/ticket/:id`, `/users` (admins only) and a 404 route; `PrivateRoute`/`PublicOnlyRoute`/`AdminRoute` wait for `loading`.
 - `frontend/src/types.ts`: API types. `frontend/src/ticket-meta.ts`: status/priority labels and badge classes. `frontend/src/index.css`: Tailwind v4 semantic component classes and theme tokens.
 - `frontend/vite.config.ts`: Vite plugins plus Vitest config (`jsdom`, `src/test/setup.ts`, only `src/**/*.test.{ts,tsx}`); unit tests live beside the code they cover.
@@ -81,6 +81,9 @@ docker compose up --build
 - Roles: `admin`, `agent`, `client`. Clients see and comment only their own tickets (`user_id`) and may only change status to `resolved`/`closed`. Admins and agents see all tickets, can change status/priority and assign or unassign tickets; assignees must be admin/agent. Creating tickets is allowed for admin and client, not agent.
 - There is no tenant/organization column: isolation is based on `user_id` only.
 - The JWT stores identity as `str(user.id)`; convert it with `int()` when querying users.
+- Access tokens last 15 minutes and travel in the `Authorization` header; the refresh token lasts 7 days in an `HttpOnly`, `SameSite=Strict` cookie scoped to `/api/auth`. `/api/auth/refresh` only reads cookies and requires the `X-CSRF-TOKEN` header taken from the readable `csrf_refresh_token` cookie.
+- CORS must list exact origins with `supports_credentials=True`; `CORS_ORIGINS=*` is incompatible with the cookie flow. The SPA and API must share a host (`localhost` or `127.0.0.1`) because of `SameSite=Strict`.
+- There is no server-side revocation yet: `/api/auth/logout` clears the cookies, but a copied refresh token stays valid until it expires.
 - Public registration ignores `role` and forces `client`; schemas use `unknown=EXCLUDE`. Only an admin can create users with a chosen role or change roles through `/api/users`, and self-demotion is rejected with `400`.
 - `PATCH /api/tickets/<id>` accepts `assignee_id: null` to clear an assignment; omitting the field leaves it unchanged. Clients sending `assignee_id` get `400`.
 - Validation errors return `422 {"errors": {...}}`; every other error uses `{"error": "..."}`.

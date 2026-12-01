@@ -1,4 +1,4 @@
-"""Fábrica de la aplicación Flask."""
+"""Flask application factory."""
 
 from flask import Flask
 from flask_cors import CORS
@@ -10,7 +10,7 @@ from app.logging import configure_logging, register_request_logging
 
 
 def _parse_cors_origins(value: str | list[str]) -> str | list[str]:
-    """Normaliza los orígenes CORS configurados."""
+    """Normalize the configured CORS origins."""
     if isinstance(value, str):
         if value.strip() == "*":
             return "*"
@@ -19,11 +19,11 @@ def _parse_cors_origins(value: str | list[str]) -> str | list[str]:
 
 
 def create_app(test_config: dict | None = None) -> Flask:
-    """Crea y configura la aplicación Flask.
+    """Create and configure the Flask application.
 
     Args:
-        test_config: Configuración adicional para tests. Se aplica después de
-            la configuración del entorno y tiene prioridad sobre ella.
+        test_config: Extra settings for tests. They are applied after the
+            environment configuration and take precedence over it.
     """
     app = Flask(__name__)
 
@@ -37,7 +37,11 @@ def create_app(test_config: dict | None = None) -> Flask:
     db.init_app(app)
     jwt.init_app(app)
     migrate.init_app(app, db)
-    CORS(app, origins=_parse_cors_origins(app.config["CORS_ORIGINS"]))
+    CORS(
+        app,
+        origins=_parse_cors_origins(app.config["CORS_ORIGINS"]),
+        supports_credentials=True,
+    )
 
     register_error_handlers(app)
 

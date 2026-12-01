@@ -23,11 +23,27 @@ class BaseConfig:
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///helpdesk.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "jwt-secret-string")
-    JWT_ACCESS_TOKEN_EXPIRES = timedelta(seconds=3600)
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=15)
+    JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=7)
+
+    # Access tokens travel in headers; refresh tokens live in HttpOnly cookies
+    # scoped to the auth blueprint.
+    JWT_TOKEN_LOCATION = ["headers"]
+    JWT_COOKIE_CSRF_PROTECT = True
+    JWT_COOKIE_SECURE = _env_bool("JWT_COOKIE_SECURE", False)
+    JWT_COOKIE_SAMESITE = os.environ.get("JWT_COOKIE_SAMESITE", "Strict")
+    JWT_COOKIE_DOMAIN = os.environ.get("JWT_COOKIE_DOMAIN") or None
+    JWT_REFRESH_COOKIE_PATH = "/api/auth"
+    # The CSRF double-submit cookie must stay readable from the SPA, which
+    # lives outside /api/auth.
+    JWT_REFRESH_CSRF_COOKIE_PATH = "/"
 
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
     LOG_JSON = _env_bool("LOG_JSON", False)
-    CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
+    CORS_ORIGINS = os.environ.get(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    )
 
     TESTING = False
     DEBUG = False
@@ -49,12 +65,14 @@ class TestingConfig(BaseConfig):
     JWT_SECRET_KEY = "test-jwt-secret-32chars-long-key"
     CREATE_TABLES = True
     LOG_LEVEL = "WARNING"
+    CORS_ORIGINS = "*"
 
 
 class ProductionConfig(BaseConfig):
     """Settings for production."""
 
     CREATE_TABLES = False
+    JWT_COOKIE_SECURE = _env_bool("JWT_COOKIE_SECURE", True)
     LOG_JSON = _env_bool("LOG_JSON", True)
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
 

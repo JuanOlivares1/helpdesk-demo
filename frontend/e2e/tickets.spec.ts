@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { API_URL, signIn } from "./helpers";
+import { API_URL, apiToken, signIn } from "./helpers";
 
 test("filters and paginates through the URL", async ({ page }) => {
   await signIn(page, "admin.demo@helpdesk.test");
@@ -97,7 +97,7 @@ test("updates triage fields and adds a comment", async ({ page }) => {
 test("clears an assignment from the ticket detail", async ({ page }) => {
   await signIn(page, "admin.demo@helpdesk.test");
 
-  const token = await page.evaluate(() => localStorage.getItem("token"));
+  const token = await apiToken(page.request, "admin.demo@helpdesk.test");
   const headers = { Authorization: `Bearer ${token}` };
   const created = await page.request.post(`${API_URL}/tickets/`, {
     headers,
@@ -151,7 +151,7 @@ test("fits the viewport without horizontal overflow", async ({ page }) => {
 test("exposes UTC timestamps through the API", async ({ page }) => {
   await signIn(page, "admin.demo@helpdesk.test");
 
-  const token = await page.evaluate(() => localStorage.getItem("token"));
+  const token = await apiToken(page.request, "admin.demo@helpdesk.test");
   const response = await page.request.get(`${API_URL}/tickets/?per_page=3`, {
     headers: { Authorization: `Bearer ${token}` },
   });

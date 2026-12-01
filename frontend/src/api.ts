@@ -1,4 +1,10 @@
 import axios from "axios";
+import type { AxiosError, InternalAxiosRequestConfig } from "axios";
+import {
+  CSRF_COOKIE_NAME,
+  createSingleFlight,
+  readCookie,
+} from "./auth/session";
 import type {
   Assignee,
   Comment,
@@ -13,43 +19,96 @@ import type {
 } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+const AUTH_PATHS = [
+  "/auth/login",
+  "/auth/register",
+  "/auth/refresh",
+  "/auth/logout",
+];
+
+let accessToken: string | null = null;
+let sessionExpiredHandler: (() => void) | null = null;
 
 const api = axios.create({
   baseURL: API_URL,
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
 });
 
+// The refresh endpoint must bypass the interceptors that add the access token
+// and retry failed requests, otherwise a 401 would recurse.
+const refreshClient = axios.create({
+  baseURL: API_URL,
+  withCredentials: true,
+});
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token;
+}
+
+export function setSessionExpiredHandler(handler: (() => void) | null): void {
+  sessionExpiredHandler = handler;
+}
+
+async function requestNewAccessToken(): Promise<string> {
+  const csrfToken = readCookie(CSRF_COOKIE_NAME);
+  const response = await refreshClient.post<{ access_token: string }>(
+    "/auth/refresh",
+    null,
+    csrfToken ? { headers: { "X-CSRF-TOKEN": csrfToken } } : undefined,
+  );
+
+  return response.data.access_token;
+}
+
+const refreshRequest = createSingleFlight(requestNewAccessToken);
+
+export async function refreshAccessToken(): Promise<string> {
+  const token = await refreshRequest();
+  accessToken = token;
+  return token;
+}
+
+interface RetryableConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean;
+}
+
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (accessToken) {
+    config.headers.Authorization = `Bearer ${accessToken}`;
   }
   return config;
 });
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    const isAuthRequest = Boolean(
-      error.config?.url?.includes("/auth/login") ||
-        error.config?.url?.includes("/auth/register")
-    );
+  async (error: AxiosError) => {
+    const config = error.config as RetryableConfig | undefined;
+    const isAuthRequest = AUTH_PATHS.some((path) => config?.url?.includes(path));
 
-    if (
-      error.response?.status === 401 &&
-      !isAuthRequest &&
-      localStorage.getItem("token")
-    ) {
-      localStorage.removeItem("token");
-      if (window.location.pathname !== "/login") {
-        window.location.replace("/login");
-      }
+    if (error.response?.status !== 401 || !config || isAuthRequest) {
+      return Promise.reject(error);
     }
 
-    return Promise.reject(error);
-  }
+    if (!accessToken || config._retry) {
+      setAccessToken(null);
+      sessionExpiredHandler?.();
+      return Promise.reject(error);
+    }
+
+    config._retry = true;
+
+    try {
+      await refreshAccessToken();
+      return api(config);
+    } catch {
+      setAccessToken(null);
+      sessionExpiredHandler?.();
+      return Promise.reject(error);
+    }
+  },
 );
 
 interface ApiErrorBody {
@@ -154,6 +213,8 @@ export const authApi = {
     api.post<AuthResponse>("/auth/login", { email, password }),
 
   getMe: () => api.get<UserResponse>("/auth/me"),
+
+  logout: () => api.post<{ message: string }>("/auth/logout"),
 };
 
 export const usersApi = {
