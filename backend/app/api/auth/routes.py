@@ -1,16 +1,19 @@
 """Authentication routes."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
+    decode_token,
+    get_jwt,
     get_jwt_identity,
     jwt_required,
     set_refresh_cookies,
     unset_refresh_cookies,
 )
+from flask_jwt_extended.exceptions import JWTExtendedException
 
 from app.api.auth import service
 from app.api.auth.schemas import LoginSchema, RegisterSchema
@@ -32,6 +35,31 @@ def _refresh_cookie_max_age() -> int:
     if isinstance(expires, timedelta):
         return int(expires.total_seconds())
     return int(expires)
+
+
+def _issue_refresh_token(user_id: str) -> str:
+    """Create a refresh token and remember its jti for rotation."""
+    token = create_refresh_token(identity=user_id)
+    claims = decode_token(token)
+    service.store_refresh_token(
+        claims["jti"],
+        int(user_id),
+        datetime.fromtimestamp(claims["exp"], UTC),
+    )
+
+    return token
+
+
+def _presented_refresh_jti() -> str | None:
+    """Return the jti of the refresh cookie, ignoring missing or bad tokens."""
+    token = request.cookies.get(current_app.config["JWT_REFRESH_COOKIE_NAME"])
+    if not token:
+        return None
+
+    try:
+        return decode_token(token, allow_expired=True).get("jti")
+    except JWTExtendedException:
+        return None
 
 
 @auth_bp.route("/register", methods=["POST"])
@@ -58,7 +86,7 @@ def login():
         return jsonify({"error": "invalid credentials"}), 401
 
     access_token = create_access_token(identity=str(user.id))
-    refresh_token = create_refresh_token(identity=str(user.id))
+    refresh_token = _issue_refresh_token(str(user.id))
     response = jsonify(
         {
             "access_token": access_token,
@@ -74,13 +102,38 @@ def login():
 @limiter.limit(REFRESH_RATE_LIMIT)
 @jwt_required(refresh=True, locations=["cookies"])
 def refresh():
-    access_token = create_access_token(identity=get_jwt_identity())
+    identity = get_jwt_identity()
+    jti = get_jwt()["jti"]
+    stored = service.get_refresh_token(jti)
 
-    return jsonify({"access_token": access_token}), 200
+    if stored is None:
+        return jsonify({"error": "invalid token"}), 401
+
+    if stored.revoked_at is not None:
+        # A rotated or logged-out token came back: treat it as stolen and end
+        # every session for that user.
+        service.revoke_user_refresh_tokens(stored.user_id)
+        response = jsonify({"error": "invalid token"})
+        unset_refresh_cookies(response)
+        return response, 401
+
+    service.revoke_refresh_token(stored)
+    refresh_token = _issue_refresh_token(identity)
+    access_token = create_access_token(identity=identity)
+    response = jsonify({"access_token": access_token})
+    set_refresh_cookies(response, refresh_token, max_age=_refresh_cookie_max_age())
+
+    return response, 200
 
 
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
+    jti = _presented_refresh_jti()
+    if jti:
+        stored = service.get_refresh_token(jti)
+        if stored and stored.revoked_at is None:
+            service.revoke_refresh_token(stored)
+
     response = jsonify({"message": "Signed out"})
     unset_refresh_cookies(response)
 

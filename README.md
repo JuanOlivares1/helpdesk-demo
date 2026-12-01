@@ -4,7 +4,7 @@ Sistema multiusuario de tickets con backend **Flask + SQLAlchemy + JWT** y front
 
 ## Funcionalidad
 
-- Registro y login con JWT; el registro público siempre crea usuarios `client`. El access token dura 15 minutos y el refresh vive en una cookie `HttpOnly`, con renovación silenciosa desde la SPA.
+- Registro y login con JWT; el registro público siempre crea usuarios `client`. El access token dura 15 minutos y el refresh vive en una cookie `HttpOnly`, con renovación silenciosa desde la SPA; cada refresh rota la cookie y el servidor puede revocar la sesión.
 - Límites de peticiones por IP en login, registro y refresh (429 al excederse).
 - Los admins pueden crear usuarios con rol y cambiar roles; no pueden degradarse a sí mismos.
 - Roles `admin`, `agent` y `client` con permisos diferenciados.
@@ -86,8 +86,8 @@ En desarrollo y producción el esquema se aplica con `flask db upgrade`; solo lo
 | --- | --- | --- |
 | POST | `/api/auth/register` | Registro (siempre rol `client`) |
 | POST | `/api/auth/login` | Login; devuelve el access token y fija la cookie de refresh |
-| POST | `/api/auth/refresh` | Nuevo access token a partir de la cookie de refresh (requiere `X-CSRF-TOKEN`) |
-| POST | `/api/auth/logout` | Elimina las cookies de sesión |
+| POST | `/api/auth/refresh` | Nuevo access token y rotación de la cookie de refresh (requiere `X-CSRF-TOKEN`) |
+| POST | `/api/auth/logout` | Revoca el refresh actual y elimina las cookies de sesión |
 | GET | `/api/auth/me` | Usuario autenticado |
 | GET | `/api/users/` | Listado de usuarios (admin) |
 | POST | `/api/users/` | Creación de usuario con rol (admin) |
@@ -101,6 +101,8 @@ En desarrollo y producción el esquema se aplica con `flask db upgrade`; solo lo
 `/api/auth/login`, `/api/auth/register` y `/api/auth/refresh` están limitados por IP (10, 5 y 60 peticiones por minuto); al exceder el límite devuelven `429 {"error": "too many requests"}`.
 
 Los JWT aceptan 10 segundos de desfase de reloj (`JWT_DECODE_LEEWAY`, configurable) para que un token recién emitido no se rechace si el host sincroniza su hora hacia atrás.
+
+Cada refresh rota la cookie y guarda su `jti` en `refresh_tokens`; si un token ya rotado o cerrado se reutiliza, la API responde `401` y revoca todas las sesiones de ese usuario. `logout` revoca solo la sesión actual. Los refresh emitidos antes de existir esta tabla dejan de valer, así que tras desplegar el cambio cada usuario debe iniciar sesión una vez.
 
 Los errores de validación devuelven `422` con `{"errors": {...}}`; el resto de errores usan `{"error": "..."}` (`400`, `401`, `403`, `404`, `409`, `500`). Un admin no puede cambiar su propio rol a `agent` o `client`: la respuesta es `400` con `{"error": "admins cannot demote themselves"}`.
 

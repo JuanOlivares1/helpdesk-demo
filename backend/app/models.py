@@ -92,3 +92,19 @@ class Comment(db.Model):
             'author_id': self.author_id,
             'created_at': iso_utc(self.created_at)
         }
+
+
+class RefreshToken(db.Model):
+    """Server-side record of an issued refresh token, used for rotation."""
+
+    __tablename__ = 'refresh_tokens'
+
+    id = db.Column(db.Integer, primary_key=True)
+    jti = db.Column(db.String(36), unique=True, nullable=False, index=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey('users.id'), nullable=False, index=True
+    )
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    revoked_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utc_now)
+

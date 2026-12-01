@@ -6,6 +6,7 @@ from flask_jwt_extended import create_refresh_token, decode_token
 
 from app import create_app
 from app.extensions import db, limiter
+from app.models import RefreshToken
 
 
 @pytest.fixture
@@ -177,6 +178,96 @@ def test_logout_clears_the_session_cookies(client):
     assert client.get_cookie('refresh_token_cookie', path='/api/auth') is None
     assert client.get_cookie('csrf_refresh_token') is None
     assert client.post('/api/auth/refresh').status_code == 401
+
+
+def test_refresh_rotates_the_refresh_cookie(client):
+    _login(client)
+    original = client.get_cookie('refresh_token_cookie', path='/api/auth').value
+
+    response = client.post('/api/auth/refresh', headers={
+        'X-CSRF-TOKEN': _refresh_csrf(client),
+    })
+
+    assert response.status_code == 200
+    rotated = client.get_cookie('refresh_token_cookie', path='/api/auth').value
+    assert rotated != original
+
+    response = client.post('/api/auth/refresh', headers={
+        'X-CSRF-TOKEN': _refresh_csrf(client),
+    })
+    assert response.status_code == 200
+
+
+def test_refresh_rejects_a_token_that_was_never_issued(client, app):
+    _login(client)
+
+    with app.app_context():
+        unknown = create_refresh_token(identity='1')
+        csrf = decode_token(unknown)['csrf']
+
+    client.set_cookie('refresh_token_cookie', unknown, path='/api/auth')
+    client.set_cookie('csrf_refresh_token', csrf)
+    response = client.post('/api/auth/refresh', headers={'X-CSRF-TOKEN': csrf})
+
+    assert response.status_code == 401
+    assert json.loads(response.data)['error'] == 'invalid token'
+
+
+def test_refresh_rejects_a_reused_token_and_revokes_the_family(client):
+    _login(client)
+    original = client.get_cookie('refresh_token_cookie', path='/api/auth').value
+    original_csrf = _refresh_csrf(client)
+
+    rotated_response = client.post('/api/auth/refresh', headers={
+        'X-CSRF-TOKEN': original_csrf,
+    })
+    assert rotated_response.status_code == 200
+    rotated = client.get_cookie('refresh_token_cookie', path='/api/auth').value
+    rotated_csrf = _refresh_csrf(client)
+
+    client.set_cookie('refresh_token_cookie', original, path='/api/auth')
+    client.set_cookie('csrf_refresh_token', original_csrf)
+    replay = client.post('/api/auth/refresh', headers={
+        'X-CSRF-TOKEN': original_csrf,
+    })
+
+    assert replay.status_code == 401
+    assert json.loads(replay.data)['error'] == 'invalid token'
+
+    client.set_cookie('refresh_token_cookie', rotated, path='/api/auth')
+    client.set_cookie('csrf_refresh_token', rotated_csrf)
+    response = client.post('/api/auth/refresh', headers={
+        'X-CSRF-TOKEN': rotated_csrf,
+    })
+
+    assert response.status_code == 401
+
+
+def test_logout_revokes_only_the_current_session(client, app):
+    _login(client)
+    current = client.get_cookie('refresh_token_cookie', path='/api/auth').value
+
+    with app.app_context():
+        current_jti = decode_token(current)['jti']
+
+    other = app.test_client()
+    other.post('/api/auth/login', json={
+        'email': 'test@example.com',
+        'password': 'password123',
+    })
+    other_csrf = other.get_cookie('csrf_refresh_token').value
+
+    assert client.post('/api/auth/logout').status_code == 200
+
+    with app.app_context():
+        stored = RefreshToken.query.filter_by(jti=current_jti).first()
+        assert stored.revoked_at is not None
+
+    response = other.post('/api/auth/refresh', headers={
+        'X-CSRF-TOKEN': other_csrf,
+    })
+    assert response.status_code == 200
+
 
 
 def test_login_is_rate_limited_per_client():
